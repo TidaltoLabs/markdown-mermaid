@@ -1,5 +1,13 @@
 # 更新日志（CHANGELOG）
 
+## [0.6.0] - 2026-12-15
+
+### 新增
+
+- 新增严格预设校验与元数据导出：`isKnownMermaidPreset()`、`assertKnownMermaidPreset()` 与 `listMermaidPresetMetadata()`；`buildMermaidConfig()` 与 `renderSvg()` 支持安全过滤后的 `fontFamily`、`fontSize`、`themeVariables` 覆写及 `strictPreset` 模式（`securityLevel: "strict"` 与 `secure` 列表保持强制锁定）。
+- 新增独立几何与超分规划器 `planMermaidRenderGeometry()`（支持 `intrinsic`、`width` 与 `contain` 三种适配模式、目标物理像素反推超分倍率、防 OOM 边长与总像素安全上限）及矢量框装器 `frameMermaidSvg()`（支持透明底、实色底及完整嵌套 `<svg>` 作用域保留）。
+- 随 `markdown-kit` 全生态锁步统一升级版本号至 `0.6.0`。
+
 ## [0.1.1] - 2026-12-15
 
 ### 优化与新增

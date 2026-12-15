@@ -1,5 +1,5 @@
 import type { MermaidEngineLike, MermaidEngineLoader, MermaidLayout, MermaidRenderOptions } from "./types.js";
-import { buildMermaidConfig } from "./themes.js";
+import { assertKnownMermaidPreset, buildMermaidConfig } from "./themes.js";
 import { resolveMermaidLayout, validateMermaidSource } from "./validator.js";
 
 /** 创建 Mermaid 渲染器实例的配置选项 */
@@ -64,6 +64,9 @@ export function createMermaidRenderer(options: CreateMermaidRendererOptions = {}
     }
 
     const preset = renderOptions.preset ?? "aurora-glass";
+    if (renderOptions.strictPreset && renderOptions.preset !== undefined) {
+      assertKnownMermaidPreset(renderOptions.preset);
+    }
     const requestedLayout = resolveMermaidLayout(rawCode, renderOptions.layout);
     const code = rawCode.trim();
 
@@ -82,7 +85,13 @@ export function createMermaidRenderer(options: CreateMermaidRendererOptions = {}
         requestedLayout === "elk" && !hasElkEngine ? "dagre" : requestedLayout;
 
       const renderWithLayout = async (targetLayout: MermaidLayout): Promise<string> => {
-        mermaid.initialize(buildMermaidConfig(preset, targetLayout));
+        mermaid.initialize(
+          buildMermaidConfig(preset, targetLayout, {
+            fontFamily: renderOptions.fontFamily,
+            fontSize: renderOptions.fontSize,
+            themeVariables: renderOptions.themeVariables
+          })
+        );
         const renderId = `${idPrefix}-${++sequence}`;
         const result = await mermaid.render(renderId, code);
         return result.svg;

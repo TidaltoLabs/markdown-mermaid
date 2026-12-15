@@ -1,5 +1,13 @@
-import type { MermaidLayout, MermaidThemePresetSpec, MermaidVisualPreset } from "./types.js";
+import type {
+  MermaidConfigOverrides,
+  MermaidLayout,
+  MermaidPresetMetadata,
+  MermaidThemePresetSpec,
+  MermaidVisualPreset
+} from "./types.js";
 import { MAX_MERMAID_SOURCE_CHARS } from "./validator.js";
+
+const UNSAFE_THEME_VALUE_PATTERN = /<\/|javascript:|expression\s*\(|url\s*\(|[\u0000-\u001f]/iu;
 
 /** 默认跨平台中文无衬线字体栈 */
 export const MERMAID_FONT_FAMILY =
@@ -142,18 +150,89 @@ export function listMermaidPresets(): string[] {
 }
 
 /**
+ * 判断指定预设名称是否已注册。
+ */
+export function isKnownMermaidPreset(name: string): boolean {
+  return PRESET_REGISTRY.has(name.trim());
+}
+
+/**
+ * 严格校验 Mermaid 预设名称已注册，未注册时抛出清晰中文错误并列出可用预设。
+ */
+export function assertKnownMermaidPreset(name: string): string {
+  const clean = name.trim();
+  if (!clean || !PRESET_REGISTRY.has(clean)) {
+    throw new Error(
+      `未知 Mermaid 主题预设：${name || "(空)"}。可用预设：${listMermaidPresets().join("、")}`
+    );
+  }
+  return clean;
+}
+
+/**
+ * 列出全部已注册预设的明暗基调、默认导出的画布底色及推荐字体栈元数据。
+ */
+export function listMermaidPresetMetadata(): MermaidPresetMetadata[] {
+  return Array.from(PRESET_REGISTRY.entries()).map(([name, spec]) => {
+    const bgVar = spec.themeVariables.background;
+    const defaultBackground =
+      bgVar && bgVar !== "transparent"
+        ? bgVar
+        : spec.darkMode
+          ? "#0f172a"
+          : "#ffffff";
+    return {
+      name,
+      darkMode: spec.darkMode,
+      defaultBackground,
+      fontFamily: spec.fontFamily || MERMAID_FONT_FAMILY
+    };
+  });
+}
+
+function sanitizeSafeThemeValue(value: string | undefined, fallback: string): string {
+  if (!value) return fallback;
+  const trimmed = value.trim();
+  if (!trimmed || UNSAFE_THEME_VALUE_PATTERN.test(trimmed)) {
+    throw new Error("Mermaid 主题参数包含不安全字符或指令");
+  }
+  return trimmed;
+}
+
+function sanitizeThemeVariables(
+  vars: Record<string, string> | undefined
+): Record<string, string> {
+  if (!vars) return {};
+  const cleaned: Record<string, string> = {};
+  for (const [key, value] of Object.entries(vars)) {
+    if (!/^[a-zA-Z0-9_-]{1,64}$/.test(key)) {
+      throw new Error(`Mermaid 主题变量键名非法：${key}`);
+    }
+    cleaned[key] = sanitizeSafeThemeValue(value, "");
+  }
+  return cleaned;
+}
+
+/**
  * 生成锁定严密安全沙箱键的 `mermaid.initialize` 配置对象。
  *
  * @param preset - 视觉主题预设名称（默认 `aurora-glass`）
  * @param layout - 布局引擎（`elk` 或 `dagre`）
+ * @param overrides - 可选字体栈、字号、htmlLabels 与安全过滤后的主题变量覆写
  * @returns 可安全传入 `mermaid.initialize()` 的完整配置对象
  */
 export function buildMermaidConfig(
   preset: MermaidVisualPreset = "aurora-glass",
-  layout: MermaidLayout = "elk"
+  layout: MermaidLayout = "elk",
+  overrides: MermaidConfigOverrides = {}
 ): Record<string, unknown> {
   const spec = PRESET_REGISTRY.get(preset) ?? PRESET_REGISTRY.get("aurora-glass")!;
-  const fontFamily = spec.fontFamily || MERMAID_FONT_FAMILY;
+  const baseFontFamily = spec.fontFamily || MERMAID_FONT_FAMILY;
+  const fontFamily = sanitizeSafeThemeValue(overrides.fontFamily, baseFontFamily);
+  const safeExtraVars = sanitizeThemeVariables(overrides.themeVariables);
+  const safeFontSize = overrides.fontSize
+    ? sanitizeSafeThemeValue(overrides.fontSize, "13px")
+    : undefined;
 
   return {
     darkMode: spec.darkMode,
@@ -163,7 +242,7 @@ export function buildMermaidConfig(
     },
     flowchart: {
       curve: "basis",
-      htmlLabels: false,
+      htmlLabels: Boolean(overrides.htmlLabels ?? false),
       nodeSpacing: 46,
       rankSpacing: 56,
       wrappingWidth: 260
@@ -187,7 +266,9 @@ export function buildMermaidConfig(
     theme: "base",
     themeVariables: {
       fontFamily,
-      ...spec.themeVariables
+      ...spec.themeVariables,
+      ...safeExtraVars,
+      ...(safeFontSize ? { fontSize: safeFontSize } : {})
     }
   };
 }

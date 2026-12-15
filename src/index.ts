@@ -13,7 +13,26 @@ export {
   type CreateMermaidRendererOptions,
   type MermaidRenderer
 } from "./renderer.js";
-export { buildMermaidConfig, listMermaidPresets, MERMAID_FONT_FAMILY, registerMermaidPreset } from "./themes.js";
+export {
+  DEFAULT_MERMAID_CONTAIN_HEIGHT,
+  DEFAULT_MERMAID_CONTAIN_WIDTH,
+  DEFAULT_MERMAID_MAX_EDGE_PX,
+  DEFAULT_MERMAID_MAX_TOTAL_PIXELS,
+  DEFAULT_MERMAID_MIN_WIDTH,
+  DEFAULT_MERMAID_PADDING,
+  DEFAULT_MERMAID_SCALE,
+  frameMermaidSvg,
+  planMermaidRenderGeometry
+} from "./geometry.js";
+export {
+  assertKnownMermaidPreset,
+  buildMermaidConfig,
+  isKnownMermaidPreset,
+  listMermaidPresetMetadata,
+  listMermaidPresets,
+  MERMAID_FONT_FAMILY,
+  registerMermaidPreset
+} from "./themes.js";
 export {
   detectMermaidDiagramType,
   ELK_COMPATIBLE_TYPES,
@@ -26,10 +45,16 @@ export type {
   AiMermaidLayout,
   AiMermaidRenderOptions,
   AiMermaidValidationResult,
+  MermaidConfigOverrides,
   MermaidDiagramType,
   MermaidEngineLike,
   MermaidEngineLoader,
+  MermaidFitMode,
+  MermaidGeometryInput,
+  MermaidGeometryLimits,
+  MermaidGeometryPlan,
   MermaidLayout,
+  MermaidPresetMetadata,
   MermaidRenderOptions,
   MermaidThemePresetSpec,
   MermaidValidationResult,

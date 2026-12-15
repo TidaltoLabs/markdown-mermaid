@@ -1,6 +1,6 @@
 # markdown-mermaid 完整 API 与参数参考
 
-本文档列出 `@tidaltolabs/markdown-mermaid@0.1.1` 主入口与 `/loader`、`/loader-elk` 子路径导出的全部类型、函数与预设接口。
+本文档列出 `@tidaltolabs/markdown-mermaid@0.6.0` 主入口与 `/loader`、`/loader-elk` 子路径导出的全部类型、函数与预设接口。
 
 ---
 
@@ -42,7 +42,11 @@
 | `MERMAID_FONT_FAMILY` | `string` | 默认推荐内置字体栈常量 |
 | `registerMermaidPreset(name, spec)` | `(name: string, spec: MermaidThemePresetSpec) => void` | 动态注册新主题（`darkMode`, `fontFamily?`, `themeVariables`） |
 | `listMermaidPresets()` | `() => string[]` | 列出当前已注册全部主题名称 |
-| `buildMermaidConfig(preset?, layout?)` | `(preset: MermaidVisualPreset = "aurora-glass", layout: MermaidLayout = "elk") => Record<string, unknown>` | 生成强制锁定 `securityLevel: "strict"` 的 Mermaid 初始化配置 |
+| `isKnownMermaidPreset(name)` / `assertKnownMermaidPreset(name)` | `(name: string) => boolean` / `string` | 校验主题预设是否已注册，未注册时抛出列出可用预设的中文错误 |
+| `listMermaidPresetMetadata()` | `() => MermaidPresetMetadata[]` | 返回各预设的 `darkMode`、`defaultBackground` 与 `fontFamily` 元数据 |
+| `buildMermaidConfig(preset?, layout?, overrides?)` | `(preset?, layout?, overrides?: MermaidConfigOverrides) => Record<string, unknown>` | 生成强制锁定 `securityLevel: "strict"` 的 Mermaid 初始化配置，支持安全字体/字号/变量覆写 |
+| `planMermaidRenderGeometry(naturalSize, input?, limits?)` | `(naturalSize, input?, limits?) => MermaidGeometryPlan` | 按 `intrinsic` / `width` / `contain` 模式计算逻辑画布、居中偏移、超分倍率与像素边界 |
+| `frameMermaidSvg(svg, geometry, options?)` | `(svg, geometry, options?: { background?: string }) => string` | 将原始 Mermaid SVG 框装为带精确尺寸、透明或实色底的严格 XML 矢量 SVG |
 | `parseSvgViewBoxSize(svg)` | `(svg: string) => { width: number; height: number }` | 解析 `viewBox` 或 `width`/`height` 尺寸 |
 | `normalizeSvgForXml(svg)` | `(svg: string) => string` | 修复 `<foreignObject>` `<br>` 未闭合等非严格 XML 问题 |
 | `prepareScopedMermaidSvg(svg, suffix?)` | `(svg: string, suffix = "lightbox") => string` | 重写内部 ID / `url(#...)` 防同页 DOM ID 冲突（别名 `prepareLightboxMermaidSvg`） |
