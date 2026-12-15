@@ -19,16 +19,24 @@ export interface MermaidRenderer {
 async function defaultEngineLoader(): Promise<{ mermaid: MermaidEngineLike; elkLayouts?: unknown | null }> {
   const mermaidPkg = "mermaid";
   const elkPkg = "@mermaid-js/layout-elk";
-  const mermaidMod = (await import(mermaidPkg)) as { default: MermaidEngineLike };
+  let mermaidMod: { default?: unknown };
+  try {
+    mermaidMod = (await import(mermaidPkg)) as { default?: unknown };
+  } catch (err) {
+    throw new Error(
+      `加载 Mermaid 引擎失败：若在 Vite/Rollup/Webpack 等打包器环境中运行，请改用 "@tidaltolabs/markdown-mermaid/loader" 或 "@tidaltolabs/markdown-mermaid/loader-elk"，或通过 createMermaidRenderer({ loader }) / setDefaultMermaidLoader(loader) 注入静态导入加载器。原始错误：${err instanceof Error ? err.message : String(err)}`
+    );
+  }
+  const mermaid = ((mermaidMod as { default?: unknown }).default ?? mermaidMod) as unknown as MermaidEngineLike;
   let elkLayouts: unknown | null = null;
   try {
-    const elkMod = (await import(elkPkg)) as { default: unknown };
-    elkLayouts = elkMod.default;
+    const elkMod = (await import(elkPkg)) as { default?: unknown };
+    elkLayouts = (elkMod as { default?: unknown }).default ?? elkMod;
   } catch {
     // 宿主未安装可选 @mermaid-js/layout-elk 时，优雅降级为内置 Dagre 布局
     elkLayouts = null;
   }
-  return { mermaid: mermaidMod.default, elkLayouts };
+  return { mermaid, elkLayouts };
 }
 
 /**
@@ -99,7 +107,30 @@ export function createMermaidRenderer(options: CreateMermaidRendererOptions = {}
   return { renderSvg };
 }
 
-const defaultRenderer = createMermaidRenderer();
+let customDefaultLoader: MermaidEngineLoader | null = null;
+let defaultRenderer: MermaidRenderer | null = null;
+
+/**
+ * 注册或清除共享默认渲染器使用的 Mermaid 引擎加载器，同时重置默认渲染器实例缓存。
+ *
+ * 建议 Vite / Rollup / Webpack 宿主导入 `@tidaltolabs/markdown-mermaid/loader`
+ * 或 `@tidaltolabs/markdown-mermaid/loader-elk` 后注入此方法，避免打包期静态解析缺失可选依赖。
+ *
+ * @param loader - 自定义引擎加载器；传入 `null` 恢复默认环境变量动态加载
+ */
+export function setDefaultMermaidLoader(loader: MermaidEngineLoader | null): void {
+  customDefaultLoader = loader;
+  defaultRenderer = null;
+}
+
+function getDefaultRenderer(): MermaidRenderer {
+  if (defaultRenderer === null) {
+    defaultRenderer = createMermaidRenderer({
+      loader: customDefaultLoader ?? undefined
+    });
+  }
+  return defaultRenderer;
+}
 
 /**
  * 使用共享默认渲染队列渲染 Mermaid 结构图为安全 SVG 字符串（默认 ELK 优先、异常降级 Dagre）。
@@ -112,5 +143,5 @@ export function renderMermaidSvg(
   rawCode: string,
   options: MermaidRenderOptions = {}
 ): Promise<{ layoutUsed: MermaidLayout; svg: string }> {
-  return defaultRenderer.renderSvg(rawCode, options);
+  return getDefaultRenderer().renderSvg(rawCode, options);
 }

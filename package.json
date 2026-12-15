@@ -1,6 +1,6 @@
 {
   "name": "@tidaltolabs/markdown-mermaid",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "面向 AI 与 Markdown 工作台的 Mermaid 安全沙箱校验、ELK 优先降级 Dagre、串行渲染队列与 SVG/PNG 导出工具包",
   "license": "Apache-2.0",
   "author": "TidaltoLabs",
@@ -22,6 +22,7 @@
     "tidaltolabs"
   ],
   "type": "module",
+  "sideEffects": false,
   "packageManager": "pnpm@11.5.0",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -29,6 +30,14 @@
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
+    },
+    "./loader": {
+      "types": "./dist/loader.d.ts",
+      "import": "./dist/loader.js"
+    },
+    "./loader-elk": {
+      "types": "./dist/loader-elk.d.ts",
+      "import": "./dist/loader-elk.js"
     }
   },
   "files": [
@@ -64,9 +73,11 @@
     }
   },
   "devDependencies": {
+    "@mermaid-js/layout-elk": "^1.0.2",
     "@types/node": "^22.0.0",
     "@vitest/coverage-v8": "^3.2.4",
     "happy-dom": "^17.4.4",
+    "mermaid": "^11.16.0",
     "typescript": "^5.9.3",
     "vitest": "^3.2.4"
   }

@@ -18,6 +18,10 @@ try {
     "package/package.json",
     "package/dist/index.js",
     "package/dist/index.d.ts",
+    "package/dist/loader.js",
+    "package/dist/loader.d.ts",
+    "package/dist/loader-elk.js",
+    "package/dist/loader-elk.d.ts",
     "package/README.md",
     "package/LICENSE",
     "package/NOTICE"

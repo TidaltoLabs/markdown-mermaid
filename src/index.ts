@@ -6,7 +6,13 @@ export {
   prepareScopedMermaidSvg,
   renderMermaidPngDataUrl
 } from "./svg-utils.js";
-export { createMermaidRenderer, renderMermaidSvg, type CreateMermaidRendererOptions, type MermaidRenderer } from "./renderer.js";
+export {
+  createMermaidRenderer,
+  renderMermaidSvg,
+  setDefaultMermaidLoader,
+  type CreateMermaidRendererOptions,
+  type MermaidRenderer
+} from "./renderer.js";
 export { buildMermaidConfig, listMermaidPresets, MERMAID_FONT_FAMILY, registerMermaidPreset } from "./themes.js";
 export {
   detectMermaidDiagramType,
