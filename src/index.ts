@@ -40,6 +40,16 @@ export {
   resolveMermaidLayout,
   validateMermaidSource
 } from "./validator.js";
+export {
+  MAX_MERMAID_SOURCE_BYTES,
+  MERMAID_DANGEROUS_RE,
+  MERMAID_UNSAFE_CLICK_RE,
+  MermaidFenceError,
+  normalizeMermaidCode,
+  SUPPORTED_MERMAID_DIAGRAM_TYPES,
+  type MermaidErrorCode,
+  type NormalizedMermaidResult
+} from "./sanitizer.js";
 export type {
   AiMermaidDiagramType,
   AiMermaidLayout,

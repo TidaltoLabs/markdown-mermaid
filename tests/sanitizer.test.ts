@@ -1,0 +1,66 @@
+import { describe, expect, it } from "vitest";
+import {
+  MAX_MERMAID_SOURCE_BYTES,
+  MermaidFenceError,
+  normalizeMermaidCode
+} from "../src/index.js";
+
+describe("markdown-mermaid L0 统一规范化与双端契约", () => {
+  it("应剥离外层围栏、转换 <br> 并为中文与特殊符号节点自动补全英文双引号", () => {
+    const raw = [
+      "```mermaid",
+      "flowchart TD",
+      "  subgraph 核心流程（第一期）",
+      "    A[用户发起/请求<br/>校验] -->|条件(重要)| B([返回结果: 成功])",
+      "  end",
+      "```"
+    ].join("\n");
+
+    const res = normalizeMermaidCode(raw);
+    expect(res.diagramType).toBe("flowchart");
+    expect(res.layout).toBe("elk");
+    expect(res.code).toContain('subgraph sg_1["核心流程（第一期）"]');
+    expect(res.code).toContain('A["用户发起/请求\\n校验"]');
+    expect(res.code).toContain('|"条件(重要)"|');
+    expect(res.code).toContain('B(["返回结果: 成功"])');
+  });
+
+  it("应支持 mindmap 自动引用保护并拒绝多根节点或缺失根节点", () => {
+    const ok = normalizeMermaidCode("mindmap\n  root((系统总览))\n    节点: A/B\n");
+    expect(ok.diagramType).toBe("mindmap");
+    expect(ok.layout).toBe("dagre");
+    expect(ok.code).toContain('"节点: A/B"');
+
+    expect(() => normalizeMermaidCode("mindmap\n  root1\n  root2")).toThrowError(MermaidFenceError);
+    expect(() => normalizeMermaidCode("mindmap\n  %% only comment")).toThrowError(MermaidFenceError);
+  });
+
+  it("应严格拦截空内容、超字节、危险指令、外链协议及未闭合 subgraph", () => {
+    expect(() => normalizeMermaidCode("   ")).toThrowError(
+      expect.objectContaining({ code: "DIAGRAM_SCHEMA_INVALID" })
+    );
+    expect(() =>
+      normalizeMermaidCode(`flowchart TD\nA[${"x".repeat(MAX_MERMAID_SOURCE_BYTES + 10)}]`)
+    ).toThrowError(expect.objectContaining({ code: "LIMIT_EXCEEDED" }));
+
+    for (const bad of [
+      '%%{init: {"theme": "base"}}%%\nflowchart TD\nA-->B',
+      "flowchart TD\nA-->B\nclick A href \"https://evil.example\"",
+      "flowchart TD\nA[https://evil.example]-->B",
+      "flowchart TD\nA[<script>alert(1)</script>]-->B",
+      "flowchart TD\nA[javascript:alert(1)]-->B"
+    ]) {
+      expect(() => normalizeMermaidCode(bad)).toThrowError(
+        expect.objectContaining({ code: "UNSAFE_DIAGRAM" })
+      );
+    }
+
+    expect(() =>
+      normalizeMermaidCode("flowchart TD\nsubgraph g1\nA-->B")
+    ).toThrowError(expect.objectContaining({ code: "DIAGRAM_SYNTAX_INVALID" }));
+
+    expect(() =>
+      normalizeMermaidCode("sequenceDiagram\nA->>B: ok", { diagramType: "flowchart" })
+    ).toThrowError(expect.objectContaining({ code: "DIAGRAM_SCHEMA_INVALID" }));
+  });
+});

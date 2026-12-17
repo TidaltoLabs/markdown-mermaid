@@ -1,4 +1,5 @@
 import type { MermaidDiagramType, MermaidLayout, MermaidValidationResult } from "./types.js";
+import { MERMAID_DANGEROUS_RE, MERMAID_UNSAFE_CLICK_RE } from "./sanitizer.js";
 
 /** 允许的单张 Mermaid 结构图源码最大字符数 */
 export const MAX_MERMAID_SOURCE_CHARS = 50_000;
@@ -9,9 +10,6 @@ export const ELK_COMPATIBLE_TYPES: ReadonlySet<MermaidDiagramType> = new Set<Mer
   "flowchart",
   "stateDiagram-v2"
 ]);
-
-const DANGEROUS_DIRECTIVE_RE =
-  /(?:%%\{\s*init\b[^}]*(?:securityLevel|themeCSS|startOnLoad|maxTextSize|secure)\b|<\s*(?:script|iframe|object|embed)\b|\bon[a-z]+\s*=|(?<![a-z0-9_-])(?:javascript|vbscript|blob):|^\s*click\s+\S+\s+(?:call|javascript:|https?:))/im;
 
 /**
  * 根据源码首个非空且非注释行识别 Mermaid 图型。
@@ -76,10 +74,10 @@ export function validateMermaidSource(rawCode: string): MermaidValidationResult 
       ok: false
     };
   }
-  if (DANGEROUS_DIRECTIVE_RE.test(code)) {
+  if (MERMAID_DANGEROUS_RE.test(code) || MERMAID_UNSAFE_CLICK_RE.test(code)) {
     return {
       diagramType: "unknown",
-      error: "结构图配置包含受限指令或危险脚本声明",
+      error: "结构图配置包含受限指令、外链协议或危险脚本声明",
       ok: false
     };
   }
