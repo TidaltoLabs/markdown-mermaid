@@ -1,5 +1,9 @@
 # 更新日志（CHANGELOG）
 
+## [0.7.1] - 2026-12-17
+
+- 随 `markdown-kit` 全生态锁步统一升版至 `0.7.1`。
+
 ## [0.7.0] - 2026-12-17
 
 - 新增 `src/sanitizer.ts`（`normalizeMermaidCode`、`MermaidFenceError`、`MAX_MERMAID_SOURCE_BYTES`、`MERMAID_DANGEROUS_RE`、`MERMAID_UNSAFE_CLICK_RE`），将双端 Mermaid 安全清洗逻辑与 `tidaltolabs-markdown-mermaid` 完整对齐。
