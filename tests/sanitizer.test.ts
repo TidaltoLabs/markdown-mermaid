@@ -1,8 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
+  detectMermaidDiagramType,
   MAX_MERMAID_SOURCE_BYTES,
   MermaidFenceError,
-  normalizeMermaidCode
+  normalizeMermaidCode,
+  resolveMermaidLayout,
+  splitMermaidFrontmatter,
+  validateMermaidSource
 } from "../src/index.js";
 
 describe("markdown-mermaid L0 统一规范化与双端契约", () => {
@@ -62,5 +66,90 @@ describe("markdown-mermaid L0 统一规范化与双端契约", () => {
     expect(() =>
       normalizeMermaidCode("sequenceDiagram\nA->>B: ok", { diagramType: "flowchart" })
     ).toThrowError(expect.objectContaining({ code: "DIAGRAM_SCHEMA_INVALID" }));
+  });
+
+  it("支持保留官方 YAML frontmatter 并同步完成图型识别、安全校验与布局推断", () => {
+    const elkFlowchart = [
+      "---",
+      "config:",
+      "  layout: elk",
+      "---",
+      "flowchart LR",
+      "  A[输入] --> B[输出]"
+    ].join("\n");
+
+    expect(detectMermaidDiagramType(elkFlowchart)).toBe("flowchart");
+    expect(resolveMermaidLayout(elkFlowchart, "elk")).toBe("elk");
+    expect(validateMermaidSource(elkFlowchart)).toEqual({ diagramType: "flowchart", ok: true });
+
+    const normFlow = normalizeMermaidCode(elkFlowchart);
+    expect(normFlow.diagramType).toBe("flowchart");
+    expect(normFlow.layout).toBe("elk");
+    expect(normFlow.code).toContain("---\nconfig:\n  layout: elk\n---\nflowchart LR");
+    expect(normFlow.code).toContain('A["输入"] --> B["输出"]');
+
+    const seqNeutral = [
+      "---",
+      "config:",
+      "  theme: neutral",
+      "---",
+      "sequenceDiagram",
+      "  U->>S: 请求",
+      "  S-->>U: 返回"
+    ].join("\n");
+    expect(detectMermaidDiagramType(seqNeutral)).toBe("sequenceDiagram");
+    expect(resolveMermaidLayout(seqNeutral, "elk")).toBe("dagre");
+    expect(validateMermaidSource(seqNeutral)).toEqual({ diagramType: "sequenceDiagram", ok: true });
+    expect(normalizeMermaidCode(seqNeutral).code).toContain("theme: neutral");
+
+    // 带前导注释与 frontmatter 的 mindmap
+    const mm = [
+      "%% 导图说明",
+      "---",
+      "config:",
+      "  theme: base",
+      "---",
+      "mindmap",
+      "  root((总览))",
+      "    子节点: A/B"
+    ].join("\n");
+    expect(normalizeMermaidCode(mm).code).toContain("%% 导图说明\n---\nconfig:");
+    expect(normalizeMermaidCode(mm).code).toContain('"子节点: A/B"');
+
+    // 孤立未闭合 --- 须安全拒绝
+    const unclosed = "---\nconfig:\n  layout: elk\nflowchart LR\n  A --> B";
+    expect(splitMermaidFrontmatter(unclosed.split("\n")).hasFrontmatter).toBe(false);
+    expect(detectMermaidDiagramType(unclosed)).toBe("unknown");
+    expect(validateMermaidSource(unclosed).ok).toBe(false);
+    expect(() => normalizeMermaidCode(unclosed)).toThrowError(
+      expect.objectContaining({ code: "DIAGRAM_SYNTAX_INVALID" })
+    );
+
+    // 仅有 frontmatter 无正文或仅 1 行正文须拒绝
+    expect(() => normalizeMermaidCode("---\nconfig:\n  theme: neutral\n---\nflowchart LR")).toThrowError(
+      expect.objectContaining({ code: "DIAGRAM_SYNTAX_INVALID" })
+    );
+
+    // frontmatter 含危险 securityLevel（block / flow / 引号 / 大小写）或脚本/外链须拦截
+    for (const unsafeFm of [
+      "---\nconfig:\n  securityLevel: loose\n---\nflowchart LR\n  A --> B",
+      '---\nconfig: { "SECURITYLEVEL": "loose" }\n---\nflowchart LR\n  A --> B',
+      "---\nconfig: { theme: neutral, 'securityLevel' : loose }\n---\nflowchart LR\n  A --> B",
+      "---\ntitle: <script>alert(1)</script>\n---\nflowchart LR\n  A --> B"
+    ]) {
+      expect(validateMermaidSource(unsafeFm)).toEqual(expect.objectContaining({ ok: false }));
+      expect(() => normalizeMermaidCode(unsafeFm)).toThrowError(
+        expect.objectContaining({ code: "UNSAFE_DIAGRAM" })
+      );
+    }
+
+    // 双 frontmatter 与仅 frontmatter 均须拒绝
+    const doubleFm = "---\nconfig:\n  theme: neutral\n---\n---\nconfig:\n  securityLevel: loose\n---\nflowchart LR\n  A --> B";
+    expect(() => normalizeMermaidCode(doubleFm)).toThrowError(
+      expect.objectContaining({ code: "DIAGRAM_SYNTAX_INVALID" })
+    );
+    expect(() => normalizeMermaidCode("---\nconfig:\n  theme: neutral\n---")).toThrowError(
+      expect.objectContaining({ code: "DIAGRAM_SYNTAX_INVALID" })
+    );
   });
 });

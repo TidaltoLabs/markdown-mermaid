@@ -1,5 +1,10 @@
 import type { MermaidDiagramType, MermaidLayout, MermaidValidationResult } from "./types.js";
-import { MERMAID_DANGEROUS_RE, MERMAID_UNSAFE_CLICK_RE } from "./sanitizer.js";
+import {
+  hasUnsafeFrontmatterConfig,
+  MERMAID_DANGEROUS_RE,
+  MERMAID_UNSAFE_CLICK_RE,
+  splitMermaidFrontmatter
+} from "./sanitizer.js";
 
 /** 允许的单张 Mermaid 结构图源码最大字符数 */
 export const MAX_MERMAID_SOURCE_CHARS = 50_000;
@@ -18,8 +23,9 @@ export const ELK_COMPATIBLE_TYPES: ReadonlySet<MermaidDiagramType> = new Set<Mer
  * @returns 识别到的图型，未识别时返回 `"unknown"`
  */
 export function detectMermaidDiagramType(rawCode: string): MermaidDiagramType {
-  const lines = String(rawCode ?? "").replaceAll("\r\n", "\n").split("\n");
-  for (const rawLine of lines) {
+  const lines = String(rawCode ?? "").replaceAll("\r\n", "\n").replaceAll("\r", "\n").split("\n");
+  const { bodyLines } = splitMermaidFrontmatter(lines);
+  for (const rawLine of bodyLines) {
     const trimmed = rawLine.trim();
     if (!trimmed || trimmed.startsWith("%%")) {
       continue;
@@ -74,7 +80,14 @@ export function validateMermaidSource(rawCode: string): MermaidValidationResult 
       ok: false
     };
   }
-  if (MERMAID_DANGEROUS_RE.test(code) || MERMAID_UNSAFE_CLICK_RE.test(code)) {
+  const { frontmatterLines, hasFrontmatter } = splitMermaidFrontmatter(
+    code.replaceAll("\r\n", "\n").replaceAll("\r", "\n").split("\n")
+  );
+  if (
+    MERMAID_DANGEROUS_RE.test(code) ||
+    MERMAID_UNSAFE_CLICK_RE.test(code) ||
+    (hasFrontmatter && hasUnsafeFrontmatterConfig(frontmatterLines))
+  ) {
     return {
       diagramType: "unknown",
       error: "结构图配置包含受限指令、外链协议或危险脚本声明",

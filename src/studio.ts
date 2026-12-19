@@ -1,5 +1,6 @@
 import { listMermaidPresetMetadata } from "./themes.js";
 import type { MermaidDiagramType, MermaidPresetMetadata } from "./types.js";
+import { splitMermaidFrontmatter } from "./sanitizer.js";
 import { detectMermaidDiagramType } from "./validator.js";
 
 export type MermaidFlowchartDirection = "LR" | "TD" | "RL" | "BT";
@@ -228,29 +229,40 @@ export const MERMAID_DIAGRAM_PALETTES: Record<MermaidDiagramType, MermaidDiagram
 };
 
 const FLOWCHART_HEADER_LINE_RE = /^(\s*(?:flowchart|graph))(?:\s+(?:LR|TD|TB|RL|BT))?\b/iu;
+const FLOWCHART_DIRECTION_HEADER_RE = /^\s*(?:flowchart|graph)\s+(LR|TD|TB|RL|BT)\b/iu;
 
 /**
- * 识别 Mermaid 流程图方向（未显式声明时默认 `"LR"`，`"TB"` 归一化为 `"TD"`）。
+ * 识别 Mermaid 流程图方向（跳过闭合 YAML frontmatter；未显式声明时默认 `"LR"`，`"TB"` 归一化为 `"TD"`）。
  */
 export function detectMermaidFlowchartDirection(code: string): MermaidFlowchartDirection {
-  const m = /^\s*(?:flowchart|graph)\s+(LR|TD|TB|RL|BT)\b/imu.exec(code);
-  const raw = m?.[1]?.toUpperCase();
-  if (raw === "TB") return "TD";
-  if (raw === "LR" || raw === "TD" || raw === "RL" || raw === "BT") {
-    return raw;
+  const { bodyLines } = splitMermaidFrontmatter(code.split(/\r?\n/u));
+  for (const line of bodyLines) {
+    const trimmed = line.trim();
+    if (!trimmed || trimmed.startsWith("%%")) {
+      continue;
+    }
+    const m = FLOWCHART_DIRECTION_HEADER_RE.exec(line);
+    const raw = m?.[1]?.toUpperCase();
+    if (raw === "TB") return "TD";
+    if (raw === "LR" || raw === "TD" || raw === "RL" || raw === "BT") {
+      return raw;
+    }
+    break;
   }
   return "LR";
 }
 
 /**
- * 切换流程图方向：仅处理首个非空非注释声明行；非流程图源码原样返回以免破坏语法。
+ * 切换流程图方向：跳过闭合 YAML frontmatter，仅处理正文首个非空非注释声明行；非流程图源码原样返回以免破坏语法。
  */
 export function rewriteFlowchartDirection(
   code: string,
   direction: MermaidFlowchartDirection
 ): string {
   const lines = code.split(/\r?\n/u);
-  for (let i = 0; i < lines.length; i += 1) {
+  const { frontmatterLines, bodyLines, bodyStartIndex, hasFrontmatter } =
+    splitMermaidFrontmatter(lines);
+  for (let i = bodyStartIndex; i < lines.length; i += 1) {
     const line = lines[i]!;
     const trimmed = line.trim();
     if (!trimmed || trimmed.startsWith("%%")) {
@@ -260,11 +272,17 @@ export function rewriteFlowchartDirection(
       lines[i] = line.replace(FLOWCHART_HEADER_LINE_RE, `$1 ${direction}`);
       return lines.join("\n");
     }
+    if (trimmed === "---") {
+      return code;
+    }
     const detected = detectMermaidDiagramType(code);
     if (detected !== "flowchart" && detected !== "unknown") {
       return code;
     }
     break;
+  }
+  if (hasFrontmatter) {
+    return [...frontmatterLines, `flowchart ${direction}`, ...bodyLines].join("\n");
   }
   return `flowchart ${direction}\n${code}`;
 }

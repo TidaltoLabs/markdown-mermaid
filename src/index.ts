@@ -41,13 +41,16 @@ export {
   validateMermaidSource
 } from "./validator.js";
 export {
+  hasUnsafeFrontmatterConfig,
   MAX_MERMAID_SOURCE_BYTES,
   MERMAID_DANGEROUS_RE,
   MERMAID_UNSAFE_CLICK_RE,
   MermaidFenceError,
   normalizeMermaidCode,
+  splitMermaidFrontmatter,
   SUPPORTED_MERMAID_DIAGRAM_TYPES,
   type MermaidErrorCode,
+  type MermaidFrontmatterSplit,
   type NormalizedMermaidResult
 } from "./sanitizer.js";
 export type {

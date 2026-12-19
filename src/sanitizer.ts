@@ -52,6 +52,80 @@ export const MERMAID_DANGEROUS_RE =
 export const MERMAID_UNSAFE_CLICK_RE =
   /^\s*click\s+\S+\s+(?:call|javascript:|https?:|href\b)/im;
 
+/** YAML frontmatter 内禁止覆写 securityLevel（兼容 block 与 flow mapping 语法） */
+const FRONTMATTER_UNSAFE_SECURITY_RE = /(?:^|[{,\s])["']?securityLevel["']?\s*:/im;
+
+/** Mermaid YAML frontmatter 拆分结果 */
+export interface MermaidFrontmatterSplit {
+  /** 前导（含可选前置空行/注释）与闭合 `--- ... ---` 区块原样行 */
+  frontmatterLines: string[];
+  /** 去除 frontmatter 后的正文行 */
+  bodyLines: string[];
+  /** 正文在原始 `lines` 数组中的起始下标 */
+  bodyStartIndex: number;
+  /** 是否存在合法闭合的 YAML frontmatter */
+  hasFrontmatter: boolean;
+}
+
+/**
+ * 将 Mermaid 源码按行拆分为合法闭合的 YAML frontmatter 区块与正文行。
+ *
+ * 跳过前导空行与 `%%` 注释行后，若首行严格为 `---` 且存在配对闭合行 `---`，
+ * 则保留 frontmatter 原样透传；孤立未闭合的 `---` 不跳过，交由图型识别安全拒绝。
+ *
+ * @param lines - 按 `\n` 切分后的源码行列表
+ * @returns 拆分结果对象
+ */
+export function splitMermaidFrontmatter(lines: readonly string[]): MermaidFrontmatterSplit {
+  let openIdx = -1;
+  for (let i = 0; i < lines.length; i += 1) {
+    const trimmed = lines[i]!.trim();
+    if (!trimmed || trimmed.startsWith("%%")) {
+      continue;
+    }
+    if (trimmed === "---") {
+      openIdx = i;
+    }
+    break;
+  }
+  if (openIdx === -1) {
+    return {
+      frontmatterLines: [],
+      bodyLines: [...lines],
+      bodyStartIndex: 0,
+      hasFrontmatter: false
+    };
+  }
+  let closeIdx = -1;
+  for (let j = openIdx + 1; j < lines.length; j += 1) {
+    if (lines[j]!.trim() === "---") {
+      closeIdx = j;
+      break;
+    }
+  }
+  if (closeIdx === -1) {
+    return {
+      frontmatterLines: [],
+      bodyLines: [...lines],
+      bodyStartIndex: 0,
+      hasFrontmatter: false
+    };
+  }
+  return {
+    frontmatterLines: lines.slice(0, closeIdx + 1),
+    bodyLines: lines.slice(closeIdx + 1),
+    bodyStartIndex: closeIdx + 1,
+    hasFrontmatter: true
+  };
+}
+
+/**
+ * 检查闭合 YAML frontmatter 区块内是否包含禁止覆写的安全配置项（如 `securityLevel`）。
+ */
+export function hasUnsafeFrontmatterConfig(frontmatterLines: readonly string[]): boolean {
+  return frontmatterLines.some((line) => FRONTMATTER_UNSAFE_SECURITY_RE.test(line));
+}
+
 const CONTROL_CHARS_RE = /[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/g;
 const BR_TAG_RE = /<br\s*\/?>/gi;
 const FENCE_WRAPPER_RE = /^\s*`{3,}(?:mermaid)?\s*\n(.*?)\n`{3,}\s*$/is;
@@ -85,8 +159,8 @@ function stripOuterFence(rawCode: string): string {
   return text;
 }
 
-function detectHeaderDiagramType(lines: string[]): Exclude<MermaidDiagramType, "unknown"> | null {
-  for (const line of lines) {
+function detectHeaderDiagramType(bodyLines: readonly string[]): Exclude<MermaidDiagramType, "unknown"> | null {
+  for (const line of bodyLines) {
     const trimmed = line.trim();
     if (!trimmed || trimmed.startsWith("%%")) continue;
     const low = trimmed.toLowerCase();
@@ -352,8 +426,17 @@ export function normalizeMermaidCode(
     );
   }
 
-  let lines = cleaned.split("\n").map((ln) => ln.replaceAll("\t", "  "));
-  const detected = detectHeaderDiagramType(lines);
+  const rawLines = cleaned.split("\n");
+  const { frontmatterLines, bodyLines: rawBodyLines, hasFrontmatter } = splitMermaidFrontmatter(rawLines);
+  if (hasFrontmatter && hasUnsafeFrontmatterConfig(frontmatterLines)) {
+    throw new MermaidFenceError(
+      "UNSAFE_DIAGRAM",
+      "结构图配置包含受限指令、外链协议或危险脚本声明。"
+    );
+  }
+
+  let bodyLines = rawBodyLines.map((ln) => ln.replaceAll("\t", "  "));
+  const detected = detectHeaderDiagramType(bodyLines);
   if (detected === null) {
     throw new MermaidFenceError(
       "DIAGRAM_SYNTAX_INVALID",
@@ -367,7 +450,7 @@ export function normalizeMermaidCode(
     );
   }
 
-  const nonEmptyLines = lines
+  const nonEmptyLines = bodyLines
     .map((ln) => ln.trim())
     .filter((ln) => ln.length > 0 && !ln.startsWith("%%"));
   if (nonEmptyLines.length < 2) {
@@ -388,12 +471,12 @@ export function normalizeMermaidCode(
       );
     }
     const sgCounter = { count: 0 };
-    lines = lines.map((ln) => protectFlowchartLine(ln, sgCounter));
+    bodyLines = bodyLines.map((ln) => protectFlowchartLine(ln, sgCounter));
   } else if (detected === "mindmap") {
-    lines = protectMindmapLines(lines);
+    bodyLines = protectMindmapLines(bodyLines);
   }
 
-  const normalizedCode = lines.join("\n").trim();
+  const normalizedCode = [...frontmatterLines, ...bodyLines].join("\n").trim();
   const layout: MermaidLayout =
     options?.preferredLayout === "dagre"
       ? "dagre"

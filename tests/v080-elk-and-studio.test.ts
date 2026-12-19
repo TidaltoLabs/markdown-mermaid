@@ -67,5 +67,30 @@ describe("markdown-mermaid v0.8.0 按需 ELK、initialize 去重与 ./studio", (
     expect(rewriteFlowchartDirection("flowchart LR\n  A --> B", "TD")).toBe("flowchart TD\n  A --> B");
     expect(setMermaidFlowchartDirection("A --> B", "BT")).toBe("flowchart BT\nA --> B");
     expect(rewriteFlowchartDirection("sequenceDiagram\nA->>B: hi", "TD")).toBe("sequenceDiagram\nA->>B: hi");
+
+    // YAML frontmatter 下方向识别与改写不破坏前置配置区块
+    const fmFlow = "---\nconfig:\n  layout: elk\n  title: graph TD\n---\n%% comment\nflowchart LR\n  A[输入] --> B[输出]";
+    expect(detectMermaidFlowchartDirection(fmFlow)).toBe("LR");
+    expect(rewriteFlowchartDirection(fmFlow, "TD")).toBe(
+      "---\nconfig:\n  layout: elk\n  title: graph TD\n---\n%% comment\nflowchart TD\n  A[输入] --> B[输出]"
+    );
+
+    const fmHeadless = "---\nconfig:\n  layout: elk\n---\nA --> B";
+    expect(detectMermaidFlowchartDirection(fmHeadless)).toBe("LR");
+    expect(rewriteFlowchartDirection(fmHeadless, "BT")).toBe(
+      "---\nconfig:\n  layout: elk\n---\nflowchart BT\nA --> B"
+    );
+
+    const fmSeq = "---\nconfig:\n  theme: neutral\n---\nsequenceDiagram\n  U->>S: 请求";
+    expect(rewriteFlowchartDirection(fmSeq, "TD")).toBe(fmSeq);
+
+    const fmTb = "---\nconfig:\n  layout: elk\n---\nflowchart TB\n  A --> B";
+    expect(detectMermaidFlowchartDirection(fmTb)).toBe("TD");
+
+    const fmOnlyHeader = "---\nconfig:\n  layout: elk\n---\n%% only comment";
+    expect(detectMermaidFlowchartDirection(fmOnlyHeader)).toBe("LR");
+
+    const doubleFm = "---\nconfig:\n  theme: neutral\n---\n---\nconfig:\n  layout: elk\n---\nflowchart LR\n  A --> B";
+    expect(rewriteFlowchartDirection(doubleFm, "TD")).toBe(doubleFm);
   });
 });

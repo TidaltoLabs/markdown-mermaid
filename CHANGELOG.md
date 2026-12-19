@@ -1,5 +1,12 @@
 # 更新日志（CHANGELOG）
 
+## [0.8.2] - 2026-12-19
+
+### 修复
+- 新增并导出 `splitMermaidFrontmatter` 与 `hasUnsafeFrontmatterConfig`，统一修复 `detectHeaderDiagramType`、`normalizeMermaidCode`、`detectMermaidDiagramType`、`validateMermaidSource`、`detectMermaidFlowchartDirection` 与 `rewriteFlowchartDirection`：合法闭合的官方 YAML frontmatter（`--- ... ---`）原样保留透传给 `mermaid.render()`，仅对正文行执行图型识别、行数/子图配对校验、节点引号保护与方向改写；
+- 孤立未闭合 `---`、双段连续 frontmatter 及仅含 frontmatter 无正文均安全拒绝；
+- 全文本（含 frontmatter）维持危险指令与脚本检查，并在闭合 frontmatter 内拦截 block 与 flow mapping 语法的 `securityLevel` 覆写。
+
 ## [0.8.1] - 2026-12-19
 
 - 全 14 仓锁步对齐 `v0.8.1`（无功能行为变更）。
