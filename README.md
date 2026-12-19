@@ -2,7 +2,7 @@
 
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 
-面向 AI 对话与 Markdown 文档工作台的 **Mermaid 安全渲染核心包**（当前版本 `0.1.1`），提供严格静态 XSS 沙箱拦截、ELK 分层正交布局优先（自动优雅降级 Dagre）、串行渲染队列隔离保护，以及解决 Vite/Rollup 生产打包拆分的静态导入入口 `/loader` 与 `/loader-elk`。
+面向 AI 对话与 Markdown 文档工作台的 **Mermaid 安全渲染核心包**（当前锁步版本 `0.8.1`），提供严格静态 XSS 沙箱拦截、ELK 分层正交布局优先（自动优雅降级 Dagre）、串行渲染队列隔离保护、`./studio` 交互辅助，以及解决 Vite/Rollup 生产打包拆分的静态导入入口 `./loader` 与 `./loader-elk`。
 
 ## 核心特性
 
@@ -15,7 +15,7 @@
 ## 安装
 
 ```bash
-pnpm add @tidaltolabs/markdown-mermaid@0.1.1
+pnpm add @tidaltolabs/markdown-mermaid@^0.8.1
 
 # 浏览器渲染依赖（按需二选一或全装）
 pnpm add mermaid                     # 基础 Dagre 渲染

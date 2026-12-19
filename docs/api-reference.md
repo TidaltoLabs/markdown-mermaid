@@ -1,6 +1,6 @@
 # markdown-mermaid 完整 API 与参数参考
 
-本文档列出 `@tidaltolabs/markdown-mermaid@0.6.0` 主入口与 `/loader`、`/loader-elk` 子路径导出的全部类型、函数与预设接口。
+本文档列出 `@tidaltolabs/markdown-mermaid@0.8.1` 主入口与 `./loader`、`./loader-elk`、`./studio` 子路径导出的全部类型、函数与预设接口。
 
 ---
 

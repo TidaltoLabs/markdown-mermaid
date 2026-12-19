@@ -1,6 +1,6 @@
 # markdown-mermaid 跨仓对接与集成指南
 
-本文档说明 `@tidaltolabs/markdown-mermaid@0.1.1` 如何与 Vite 前端应用、`markdown-kit` 下游引擎以及 `agent-kit` 协作。
+本文档说明 `@tidaltolabs/markdown-mermaid@0.8.1` 如何与 Vite 前端应用、`markdown-kit` 下游引擎以及 `agent-kit` 协作。
 
 ---
 
