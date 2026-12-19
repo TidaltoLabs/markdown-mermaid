@@ -47,7 +47,7 @@ describe("markdown-mermaid 子路径静态 Loader 与默认加载器覆写", () 
   });
 
   it("loader-elk 子路径应静态加载 mermaid 与 ELK 并优先以 elk 渲染", async () => {
-    const loaded = await loadMermaidWithElkEngine();
+    const loaded = await loadMermaidWithElkEngine({ layout: "elk" });
     expect(loaded.mermaid).toBe(mockMermaid);
     expect(loaded.elkLayouts).toEqual([{ name: "elk-loader" }]);
 

@@ -1,4 +1,10 @@
-import type { MermaidEngineLike, MermaidEngineLoader, MermaidLayout, MermaidRenderOptions } from "./types.js";
+import type {
+  MermaidEngineLike,
+  MermaidEngineLoader,
+  MermaidEngineLoaderContext,
+  MermaidLayout,
+  MermaidRenderOptions
+} from "./types.js";
 import { assertKnownMermaidPreset, buildMermaidConfig } from "./themes.js";
 import { resolveMermaidLayout, validateMermaidSource } from "./validator.js";
 
@@ -16,7 +22,9 @@ export interface MermaidRenderer {
   renderSvg: (rawCode: string, options?: MermaidRenderOptions) => Promise<{ layoutUsed: MermaidLayout; svg: string }>;
 }
 
-async function defaultEngineLoader(): Promise<{ mermaid: MermaidEngineLike; elkLayouts?: unknown | null }> {
+async function defaultEngineLoader(
+  ctx?: MermaidEngineLoaderContext
+): Promise<{ mermaid: MermaidEngineLike; elkLayouts?: unknown | null }> {
   const mermaidPkg = "mermaid";
   const elkPkg = "@mermaid-js/layout-elk";
   let mermaidMod: { default?: unknown };
@@ -28,6 +36,9 @@ async function defaultEngineLoader(): Promise<{ mermaid: MermaidEngineLike; elkL
     );
   }
   const mermaid = ((mermaidMod as { default?: unknown }).default ?? mermaidMod) as unknown as MermaidEngineLike;
+  if (ctx?.layout !== "elk") {
+    return { mermaid, elkLayouts: null };
+  }
   let elkLayouts: unknown | null = null;
   try {
     const elkMod = (await import(elkPkg)) as { default?: unknown };
@@ -46,6 +57,9 @@ async function defaultEngineLoader(): Promise<{ mermaid: MermaidEngineLike; elkL
  * - 通过内部串行 Promise 队列防止多图或切主题并发 `mermaid.initialize()` 相互覆盖全局配置；
  * - 对支持 ELK 的图型优先使用 ELK 布局，未安装 ELK 插件或极端语法导致 ELK 抛出异常时自动降级 Dagre。
  */
+/** 按引擎实例共享最近一次 initialize 的配置指纹，避免多渲染器实例共享全局 mermaid 单例时跳过重置 */
+const lastEngineConfigFingerprint = new WeakMap<MermaidEngineLike, string>();
+
 export function createMermaidRenderer(options: CreateMermaidRendererOptions = {}): MermaidRenderer {
   const loader = options.loader ?? defaultEngineLoader;
   const idPrefix = options.idPrefix ?? "ttl-mermaid";
@@ -71,27 +85,30 @@ export function createMermaidRenderer(options: CreateMermaidRendererOptions = {}
     const code = rawCode.trim();
 
     const task = renderQueue.then(async () => {
-      const loaded = await loader();
+      const loaded = await loader({ layout: requestedLayout });
       const { mermaid, elkLayouts } = loaded;
       if (elkLayouts) {
-        hasElkEngine = true;
         if (!elkRegistered && typeof mermaid.registerLayoutLoaders === "function") {
           mermaid.registerLayoutLoaders(elkLayouts);
           elkRegistered = true;
         }
+        hasElkEngine = true;
       }
 
       const primaryLayout: MermaidLayout =
         requestedLayout === "elk" && !hasElkEngine ? "dagre" : requestedLayout;
 
       const renderWithLayout = async (targetLayout: MermaidLayout): Promise<string> => {
-        mermaid.initialize(
-          buildMermaidConfig(preset, targetLayout, {
-            fontFamily: renderOptions.fontFamily,
-            fontSize: renderOptions.fontSize,
-            themeVariables: renderOptions.themeVariables
-          })
-        );
+        const config = buildMermaidConfig(preset, targetLayout, {
+          fontFamily: renderOptions.fontFamily,
+          fontSize: renderOptions.fontSize,
+          themeVariables: renderOptions.themeVariables
+        });
+        const fingerprint = JSON.stringify(config);
+        if (lastEngineConfigFingerprint.get(mermaid) !== fingerprint) {
+          mermaid.initialize(config);
+          lastEngineConfigFingerprint.set(mermaid, fingerprint);
+        }
         const renderId = `${idPrefix}-${++sequence}`;
         const result = await mermaid.render(renderId, code);
         return result.svg;

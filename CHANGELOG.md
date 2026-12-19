@@ -1,5 +1,15 @@
 # 更新日志（CHANGELOG）
 
+## [0.8.0] - 2026-12-19
+
+### 新增
+- `MermaidEngineLoader` 支持可选上下文参数 `ctx?: { layout?: MermaidLayout }`；仅在 `layout === "elk"` 时按需加载 `@mermaid-js/layout-elk`，导出 `resetBundledMermaidElkCache()`。
+- 新增 `./studio` 子路径（复用包内图型识别与预设元数据，中立化文案，提供 `rewriteFlowchartDirection` / `setMermaidFlowchartDirection`）。
+
+### 修复
+- 失败时清除 `mermaidPromise` / `elkPromise` 缓存避免永久死锁。
+- `createMermaidRenderer` 改用模块级 `WeakMap<MermaidEngineLike, string>` 记录引擎配置指纹，避免多渲染器共享全局单例时跳过 `initialize`，并将 `hasElkEngine = true` 移至 `registerLayoutLoaders` 之后。
+
 ## [0.7.4] - 2026-12-18
 
 - 随 `markdown-kit` 全生态锁步统一升版至 `0.7.4`。

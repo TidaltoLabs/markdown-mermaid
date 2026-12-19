@@ -31,8 +31,13 @@ export interface MermaidEngineLike {
   registerLayoutLoaders?: (loaders: unknown) => void;
 }
 
-/** 延迟加载 Mermaid 核心库及可选 ELK 布局器的函数签名 */
-export type MermaidEngineLoader = () => Promise<{
+/** 延迟加载器接收的可选布局上下文（用于按图型条件懒加载 ELK 引擎） */
+export interface MermaidEngineLoaderContext {
+  layout?: MermaidLayout;
+}
+
+/** 延迟加载 Mermaid 核心库及可选 ELK 布局器的函数签名（兼容无参实现） */
+export type MermaidEngineLoader = (ctx?: MermaidEngineLoaderContext) => Promise<{
   mermaid: MermaidEngineLike;
   elkLayouts?: unknown | null;
 }>;
